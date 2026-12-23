@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ELI5 Explainer Video Agent</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --muted:#94a3b8; --text:#f8fafc; --accent:#38bdf8; --danger:#f87171; --ok:#4ade80; --border:#334155; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--text); padding:24px 16px; }
+    .wrap { max-width:860px; margin:0 auto; display:grid; gap:18px; }
+    .header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
+    h1 { margin:0; font-size:22px; }
+    .sub { color:var(--muted); font-size:13px; margin-top:4px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; }
+    textarea { width:100%; min-height:140px; background:#0b1220; color:var(--text); border:1px solid var(--border); border-radius:10px; padding:12px; font-size:15px; resize:vertical; }
+    .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-top:12px; }
+    select, input { background:#0b1220; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:14px; }
+    button { background:var(--accent); color:#082f49; border:none; border-radius:9px; padding:10px 16px; font-weight:600; cursor:pointer; font-size:14px; }
+    button:disabled { opacity:0.45; cursor:not-allowed; }
+    .btn-ghost { background:transparent; color:var(--text); border:1px solid var(--border); }
+    .btn-sm { padding:8px 10px; font-size:12px; flex-shrink:0; }
+    .key-row { display:flex; gap:6px; align-items:center; }
+    .key-row input { flex:1; min-width:0; }
+    .counter { font-size:13px; color:var(--muted); margin-left:auto; }
+    .counter.over { color:var(--danger); font-weight:600; }
+    .badge { display:inline-block; padding:3px 9px; border-radius:999px; font-size:12px; font-weight:600; background:#334155; }
+    .badge.done { background:#14532d; color:var(--ok); }
+    .badge.failed { background:#7f1d1d; color:var(--danger); }
+    .badge.processing, .badge.queued { background:#0c4a6e; color:var(--accent); }
+    .grid-2 { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:10px; margin-top:10px; }
+    label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+    video { width:100%; max-height:380px; border-radius:10px; margin-top:12px; background:#000; }
+    .job-item { border-top:1px solid var(--border); padding:12px 0; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+    .job-item:first-child { border-top:none; padding-top:0; }
+    .err { color:var(--danger); font-size:13px; margin-top:6px; }
+    .hidden { display:none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div>
+        <h1>ELI5 Explainer Video Agent</h1>
+        <div class="sub">Paste any paragraph (max 500 words) &rarr; get a simple 5-year-old style MP4 video on your PC.</div>
+      </div>
+      <button class="btn-ghost" id="toggleSettingsBtn">API Keys Settings</button>
+    </div>
+
+    <div id="ffmpegWarn" class="card hidden" style="border-color:var(--danger);">
+      <strong>FFmpeg not found!</strong> Please install FFmpeg on your PC so videos can render.
+    </div>
+
+    <div id="settingsPanel" class="card hidden">
+      <strong>Private Local API Keys</strong>
+      <div class="sub">Saved only on your PC (never uploaded to GitHub). Leave ElevenLabs blank to use free Edge-TTS automatically.</div>
+      <div class="grid-2">
+        <div>
+          <label>AI Writer Provider</label>
+          <select id="llmProvider" style="width:100%;">
+            <option value="gemini">Google Gemini (Free Tier)</option>
+            <option value="groq">Groq (Free Tier)</option>
+          </select>
+        </div>
+        <div>
+          <label>Gemini API Key (Writer + Photo Vision)</label>
+          <div class="key-row">
+            <input id="geminiKey" type="text" autocomplete="off" spellcheck="false" placeholder="Paste Gemini key" />
+            <button type="button" class="btn-ghost btn-sm" onclick="pasteInto('geminiKey')">Paste</button>
+          </div>
+        </div>
+        <div>
+          <label>Groq API Key (Optional Writer)</label>
+          <div class="key-row">
+            <input id="groqKey" type="text" autocomplete="off" spellcheck="false" placeholder="Paste Groq key" />
+            <button type="button" class="btn-ghost btn-sm" onclick="pasteInto('groqKey')">Paste</button>
+          </div>
+        </div>
+        <div>
+          <label>ElevenLabs API Key (Optional Primary Voice)</label>
+          <div class="key-row">
+            <input id="elevenKey" type="text" autocomplete="off" spellcheck="false" placeholder="Blank = Free Edge-TTS" />
+            <button type="button" class="btn-ghost btn-sm" onclick="pasteInto('elevenKey')">Paste</button>
+          </div>
+        </div>
+        <div>
+          <label>Pexels API Key (Optional Stock Photos)</label>
+          <div class="key-row">
+            <input id="pexelsKey" type="text" autocomplete="off" spellcheck="false" placeholder="Blank = Wikipedia + Motion Cards" />
+            <button type="button" class="btn-ghost btn-sm" onclick="pasteInto('pexelsKey')">Paste</button>
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <button id="saveKeysBtn">Save Keys Locally</button>
+        <span id="keysMsg" class="sub"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <textarea id="inputText" placeholder="Paste any text or paragraph here... e.g., Gravity is discovered by Isaac Newton..."></textarea>
+      <div class="row">
+        <select id="aspectRatio">
+          <option value="16:9">16:9 (YouTube / Landscape)</option>
+          <option value="9:16">9:16 (Reels / Shorts)</option>
+        </select>
+        <select id="targetLength">
+          <option value="30">~30 seconds</option>
+          <option value="60" selected>~60 seconds</option>
+        </select>
+        <span id="wordCounter" class="counter">0 / 500 words</span>
+        <button id="generateBtn" disabled>Generate Video</button>
+      </div>
+      <div id="formErr" class="err hidden"></div>
+    </div>
+
+    <div id="activeJobCard" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong>Current Video</strong>
+        <span id="activeBadge" class="badge">queued</span>
+      </div>
+      <div id="activeStep" class="sub" style="margin-top:6px;">Waiting to start...</div>
+      <div id="activeErr" class="err hidden"></div>
+      <div id="activeVideoWrap" class="hidden">
+        <video id="activeVideo" controls></video>
+        <div class="row"><a id="downloadLink" download><button type="button">Download MP4</button></a></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <strong style="display:block; margin-bottom:10px;">History &amp; 1-Click Retry</strong>
+      <div id="historyList" class="sub">No videos yet.</div>
+    </div>
+  </div>
+
+  <script>
+    const MAX_WORDS = 500;
+    const inputText = document.getElementById("inputText");
+    const wordCounter = document.getElementById("wordCounter");
+    const generateBtn = document.getElementById("generateBtn");
+    const formErr = document.getElementById("formErr");
+    let activeJobId = null;
+    let pollTimer = null;
+
+    async function pasteInto(id) {
+      const el = document.getElementById(id);
+      try {
+        const text = await navigator.clipboard.readText();
+        el.value = text.trim();
+        el.focus();
+      } catch (e) {
+        el.focus();
+        document.getElementById("keysMsg").textContent = "Right-click inside the box and click Paste (or press Ctrl+V).";
+      }
+    }
+
+    function countWords(str) {
+      const cleaned = str.trim();
+      return cleaned ? cleaned.split(/\s+/).length : 0;
+    }
+
+    inputText.addEventListener("input", () => {
+      const words = countWords(inputText.value);
+      wordCounter.textContent = `${words} / ${MAX_WORDS} words`;
+      const over = words > MAX_WORDS;
+      wordCounter.classList.toggle("over", over);
+      generateBtn.disabled = words === 0 || over;
+      formErr.classList.toggle("hidden", !over);
+      if (over) formErr.textContent = `Limit is ${MAX_WORDS} words. Please shorten your text.`;
+    });
+
+    document.getElementById("toggleSettingsBtn").onclick = () => {
+      document.getElementById("settingsPanel").classList.toggle("hidden");
+    };
+
+    async function loadHealthAndSettings() {
+      const h = await fetch("/api/health").then(r => r.json());
+      if (!h.ffmpeg_installed) document.getElementById("ffmpegWarn").classList.remove("hidden");
+
+      const s = await fetch("/api/settings").then(r => r.json());
+      document.getElementById("llmProvider").value = s.llm_provider || "gemini";
+      if (s.gemini_masked) document.getElementById("geminiKey").placeholder = `Saved (${s.gemini_masked})`;
+      if (s.groq_masked) document.getElementById("groqKey").placeholder = `Saved (${s.groq_masked})`;
+      if (s.elevenlabs_masked) document.getElementById("elevenKey").placeholder = `Saved (${s.elevenlabs_masked})`;
+      if (s.pexels_masked) document.getElementById("pexelsKey").placeholder = `Saved (${s.pexels_masked})`;
+    }
+
+    document.getElementById("saveKeysBtn").onclick = async () => {
+      const payload = { llm_provider: document.getElementById("llmProvider").value };
+      const g = document.getElementById("geminiKey").value.trim();
+      const q = document.getElementById("groqKey").value.trim();
+      const e = document.getElementById("elevenKey").value.trim();
+      const p = document.getElementById("pexelsKey").value.trim();
+      if (g) payload.gemini_api_key = g;
+      if (q) payload.groq_api_key = q;
+      if (e) payload.elevenlabs_api_key = e;
+      if (p) payload.pexels_api_key = p;
+
+      await fetch("/api/settings", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+      });
+      document.getElementById("geminiKey").value = "";
+      document.getElementById("groqKey").value = "";
+      document.getElementById("elevenKey").value = "";
+      document.getElementById("pexelsKey").value = "";
+      document.getElementById("keysMsg").textContent = "Saved privately on your PC!";
+      loadHealthAndSettings();
+    };
+
+    generateBtn.onclick = async () => {
+      formErr.classList.add("hidden");
+      const res = await fetch("/api/jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          input_text: inputText.value,
+          aspect_ratio: document.getElementById("aspectRatio").value,
+          target_length: Number(document.getElementById("targetLength").value),
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        formErr.textContent = JSON.stringify(err.detail || "Could not start job.");
+        formErr.classList.remove("hidden");
+        return;
+      }
+      const job = await res.json();
+      startPolling(job.id);
+      loadHistory();
+    };
+
+    function startPolling(jobId) {
+      activeJobId = jobId;
+      document.getElementById("activeJobCard").classList.remove("hidden");
+      if (pollTimer) clearInterval(pollTimer);
+      pollJob();
+      pollTimer = setInterval(pollJob, 2000);
+    }
+
+    async function pollJob() {
+      if (!activeJobId) return;
+      const job = await fetch(`/api/jobs/${activeJobId}`).then(r => r.json());
+      const badge = document.getElementById("activeBadge");
+      badge.textContent = job.status;
+      badge.className = `badge ${job.status}`;
+      document.getElementById("activeStep").textContent = job.progress_step;
+
+      const errEl = document.getElementById("activeErr");
+      const vidWrap = document.getElementById("activeVideoWrap");
+      if (job.status === "failed") {
+        errEl.textContent = job.error_message || "Something went wrong.";
+        errEl.classList.remove("hidden");
+        vidWrap.classList.add("hidden");
+        clearInterval(pollTimer);
+        loadHistory();
+      } else if (job.status === "done" && job.output_path) {
+        errEl.classList.add("hidden");
+        vidWrap.classList.remove("hidden");
+        document.getElementById("activeVideo").src = job.output_path;
+        document.getElementById("downloadLink").href = job.output_path;
+        clearInterval(pollTimer);
+        loadHistory();
+      } else {
+        errEl.classList.add("hidden");
+        vidWrap.classList.add("hidden");
+      }
+    }
+
+    async function retryJob(id) {
+      const res = await fetch(`/api/jobs/${id}/retry`, { method: "POST" });
+      if (res.ok) { startPolling(id); loadHistory(); }
+    }
+
+    async function loadHistory() {
+      const data = await fetch("/api/jobs").then(r => r.json());
+      const list = document.getElementById("historyList");
+      if (!data.jobs.length) { list.textContent = "No videos yet."; return; }
+      list.innerHTML = data.jobs.map(j => `
+        <div class="job-item">
+          <div>
+            <div><strong>${j.input_text.slice(0, 70)}${j.input_text.length > 70 ? "..." : ""}</strong></div>
+            <div class="sub">${j.word_count} words &bull; ${j.aspect_ratio} &bull; ${j.target_length}s &bull; ${j.progress_step}</div>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <span class="badge ${j.status}">${j.status}</span>
+            ${j.status === "done" && j.output_path ? `<a href="${j.output_path}" download><button class="btn-ghost" type="button">Download</button></a>` : ""}
+            ${j.status === "failed" ? `<button type="button" onclick="retryJob('${j.id}')">Retry</button>` : ""}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    loadHealthAndSettings();
+    loadHistory();
+  </script>
+</body>
+</html>

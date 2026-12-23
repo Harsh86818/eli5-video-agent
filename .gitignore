@@ -1,0 +1,12 @@
+# Private API keys & local SQLite history (NEVER push to GitHub)
+data/
+outputs/
+*.db
+keys.local.json
+.env
+
+# Python & IDE
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
